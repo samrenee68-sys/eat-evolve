@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eat & Evolve</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: wild, hungry, a nature documentary on fast-forward
+   IDEA: a food chain you climb from the grass to the jungle
+   PICTURE: the canvas: your creature, smaller prey, bigger hunters, a swooping shadow
+   COLOUR and TYPE: meadow greens deepening to jungle, warm amber hunger, red danger; Lilita One + Nunito
+   LAYOUT: title, tall game, leaderboard */
+:root{color-scheme:light dark;--bg:light-dark(#eef3e8,#0b140c);--ink:light-dark(#14210f,#eef3e8);--card:light-dark(#fff,#142116);
+  --line:light-dark(#d6e0cf,#273d29);--muted:light-dark(#5b6b55,#a2b59d);--amber:#ffb23f;--red:#e5484d;--green:#6fd64b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;position:fixed;inset:0}
+.wrap{margin:0;padding:0}
+.wrap>header{display:none}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+h1,h2{font-family:"Lilita One",Impact,sans-serif;font-weight:400;margin:0}
+h1{font-size:clamp(32px,8vw,46px);line-height:1.05;color:#3d8b2f}
+header p{margin:0;color:var(--muted);font-size:14px}
+.game{position:fixed;inset:0;overflow:hidden;background:#3f7a35;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.game canvas{touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:8px;left:8px;right:8px;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.glass{background:rgba(8,18,10,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14);border-radius:14px;color:#fff;padding:7px 10px}
+.form{font:400 22px/1.05 "Lilita One",Impact,sans-serif;letter-spacing:.5px}
+.next{font-size:12px;font-weight:700;opacity:.8;margin-left:4px}
+.meter{position:relative;height:10px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:5px}
+.meter b{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;transition:width .18s ease-out}
+#xpb{background:linear-gradient(90deg,#4fd14a,#c4ff5a);box-shadow:0 0 10px #8dff5a}
+#hgb{background:linear-gradient(90deg,#ff8a3d,#ffd04d)}
+.lbl{display:flex;justify-content:space-between;font-size:11px;font-weight:800;margin-top:5px;opacity:.9}
+.meter.pulse b{animation:glow .35s ease-out}
+@keyframes glow{0%{filter:brightness(2.2)}100%{filter:brightness(1)}}
+.right{display:grid;gap:6px;justify-items:end}
+.score{font:400 26px/1 "Lilita One",Impact,sans-serif;white-space:nowrap;text-align:right}
+.score small{display:block;font:700 11px Nunito,sans-serif;opacity:.75}
+.combo{font:400 18px/1 "Lilita One",Impact,sans-serif;color:#ffe066;text-shadow:0 2px 0 #000;opacity:0;transform:scale(.6);transition:opacity .15s,transform .15s}
+.combo.on{opacity:1;transform:scale(1)}
+.mute{pointer-events:auto;min-width:44px;min-height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(8,18,10,.55);color:#fff;font:800 12px Nunito,sans-serif;cursor:pointer}
+.evo{position:absolute;left:0;right:0;top:34%;text-align:center;pointer-events:none;color:#fff;opacity:0}
+.evo.show{animation:evo 2s ease-out forwards}
+.evo small{display:block;font:800 14px Nunito,sans-serif;letter-spacing:2px;color:#ffe066}
+.evo b{display:block;font:400 clamp(46px,13vw,84px)/1 "Lilita One",Impact,sans-serif;text-shadow:0 5px 0 rgba(0,0,0,.45),0 0 30px #ffe066}
+.evo span{display:block;font:700 15px Nunito,sans-serif;opacity:.9;margin-top:4px}
+@keyframes evo{0%{opacity:0;transform:scale(.3)}12%{opacity:1;transform:scale(1.15)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.05)}}
+.flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(255,240,150,.85),rgba(255,240,150,0) 70%);opacity:0}
+.flash.show{animation:fl .7s ease-out}
+@keyframes fl{0%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.evo.show,.flash.show{animation:none;opacity:1}}
+.dash{position:absolute;right:14px;bottom:14px;width:78px;height:78px;border-radius:50%;border:3px solid #fff;background:rgba(0,0,0,.45);color:#fff;font:400 18px "Lilita One",Impact,sans-serif;cursor:pointer;touch-action:none}
+.dash i{position:absolute;left:8px;right:8px;bottom:10px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.dash i b{display:block;height:100%;background:#7fd3ff}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,12,6,.7);padding:12px max(12px,env(safe-area-inset-top)) 12px;touch-action:pan-y;z-index:5}
+.panel{overscroll-behavior:contain;touch-action:pan-y}
+.lb{margin-top:14px;text-align:left;border-top:1px solid var(--line);padding-top:10px}
+.lb h3{margin:0 0 4px;font:400 20px "Lilita One",Impact,sans-serif;color:#3d8b2f}
+.lb li.r{padding:6px 4px}
+.rank{font:400 20px/1 "Lilita One",Impact,sans-serif;text-align:right;white-space:nowrap}
+.rank small{display:block;font:700 11px Nunito,sans-serif;opacity:.75}
+.hint{font-size:12px;color:var(--muted);text-align:left;margin:4px 0 0}
+.overlay[hidden]{display:none}
+.panel{background:var(--card);color:var(--ink);border-radius:16px;padding:16px 18px;width:min(380px,100%);text-align:center;max-height:100%;overflow:auto}
+.panel h2{font-size:30px;line-height:1.05;color:#3d8b2f}
+.panel p{margin:6px 0;font-size:15px}
+.chain{font-weight:800;font-size:14px;color:var(--muted)}
+.big{font:400 50px/1 "Lilita One",Impact,sans-serif;margin:6px 0 0}
+.row{display:flex;gap:8px;margin-top:12px}
+.btn{flex:1;min-height:48px;border-radius:12px;border:0;background:#3d8b2f;color:#fff;font:800 16px Nunito,sans-serif;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+section{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+section h2{font-size:24px}
+.sub{margin:0 0 10px;color:var(--muted);font-size:14px}
+.namebox{display:flex;gap:8px;margin-bottom:8px}
+input{flex:1;font:16px Nunito,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.namebox .btn{flex:0 0 auto;padding:0 16px}
+ol{list-style:none;margin:0;padding:0}
+li.r{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 4px;border-top:1px solid var(--line)}
+li.r .k{font:400 18px "Lilita One",Impact,sans-serif;color:var(--muted)}
+li.r .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li.r .n small{color:var(--muted)}
+li.r .s{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+li.r.me{background:light-dark(#e8f6df,#1f3a1d);border-radius:8px}
+.status{font-size:14px;color:var(--muted);padding:6px 0}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Eat & Evolve</h1><p>From ant to T-Rex. Don't get eaten.</p></header>
+  <div class="game" id="game">
+    <canvas id="cv"></canvas>
+    <div class="flash" id="flash"></div>
+    <div class="hud">
+      <div class="glass">
+        <div><span class="form" id="stage">Ant</span><span class="next" id="nextF">next: Beetle</span></div>
+        <div class="meter" id="xpm"><b id="xpb"></b></div>
+        <div class="lbl"><span>Evolve</span><span>Hunger</span></div>
+        <div class="meter"><b id="hgb"></b></div>
+      </div>
+      <div class="right">
+        <div class="glass score"><span id="score">0</span><small>score</small></div>
+        <div class="glass rank"><span id="rank">#-</span><small>rank</small></div>
+        <div class="combo" id="combo">COMBO x2</div>
+        <button class="mute" id="mute" aria-label="Sound on or off">Sound on</button>
+      </div>
+    </div>
+    <div class="evo" id="evo"><small>EVOLVED</small><b id="evoName">FROG</b><span id="evoSub">New prey unlocked</span></div>
+    <button class="dash" id="dashBtn" aria-label="Dash">DASH<i><b id="stb"></b></i></button>
+    <div class="overlay" id="startPanel">
+      <div class="panel">
+        <h2>Climb the food chain</h2>
+        <p class="chain">Ant → Beetle → Frog → Snake → Fox → Raptor → T-Rex</p>
+        <p><b>Drag anywhere</b> to move. Hit <b>DASH</b> for a burst of speed.</p>
+        <p><span style="color:#3d8b2f;font-weight:800">Green ring</span> = you can eat it. <span style="color:#e5484d;font-weight:800">Red ring</span> = it can eat you.</p>
+        <p>Keep your hunger up. Everything out there is hungry too, and birds keep coming. A red <b>!</b> at the edge means one is incoming.</p>
+        <label for="startNick" style="display:block;text-align:left;font-size:13px;font-weight:800;color:var(--muted);margin-top:10px">Your name for the leaderboard</label>
+        <input id="startNick" maxlength="16" placeholder="Type your name" autocomplete="off" style="width:100%;margin-top:4px">
+        <p class="hint">Same name = same spot on the board. Only the best score under a name is kept, so pick something unique.</p>
+        <div class="row"><button class="btn" id="play">Hatch</button></div>
+        <div class="lb"><h3>Leaderboard</h3><ol class="lbList"></ol><div class="status lbStatus">Loading...</div></div>
+      </div>
+    </div>
+    <div class="overlay" id="endPanel" hidden>
+      <div class="panel">
+        <h2 id="endTitle">Eaten!</h2>
+        <p id="endWhy"></p>
+        <div class="big" id="endScore">0</div>
+        <p id="endInfo"></p>
+        <div class="row"><button class="btn" id="again">Hatch again</button><button class="btn alt" id="brag">Copy brag</button></div>
+        <div class="lb"><h3>Leaderboard</h3><ol id="list" class="lbList"></ol><div class="status lbStatus" id="status">Loading...</div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const SHARE_URL = location.href.startsWith("http") ? location.href.split("#")[0] : "";
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const rnd = (a,b) => a + Math.random()*(b-a), clamp = (v,a,b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random()*a.length)];
+const cv = $("cv"), ctx = cv.getContext("2d"), game = $("game");
+let W = 0, H = 0, DPR = 1;
+const ro = new ResizeObserver(() => { DPR = Math.min(2, devicePixelRatio || 1); W = game.clientWidth; H = game.clientHeight; cv.width = W*DPR; cv.height = H*DPR; });
+ro.observe(game);
+
+const SP = [
+  {n:"Aphid", r:3, c:"#8fdc5f", s:"bug"}, {n:"Ant", r:6, c:"#3b2a22", s:"bug"}, {n:"Ladybug", r:8, c:"#e0413a", s:"bug"},
+  {n:"Beetle", r:10, c:"#2f5d9e", s:"bug"}, {n:"Spider", r:13, c:"#262626", s:"bug"}, {n:"Frog", r:16, c:"#4caf50", s:"frog"},
+  {n:"Lizard", r:20, c:"#a8963d", s:"dino"}, {n:"Snake", r:26, c:"#6b8e23", s:"snake"}, {n:"Rabbit", r:32, c:"#cdb79e", s:"mammal"},
+  {n:"Fox", r:40, c:"#e07b2a", s:"mammal"}, {n:"Wolf", r:52, c:"#7d7d8a", s:"mammal"}, {n:"Raptor", r:62, c:"#4f7d5b", s:"dino"},
+  {n:"Triceratops", r:80, c:"#8a6e4b", s:"dino"}, {n:"T-Rex", r:95, c:"#6b4f3a", s:"dino"}, {n:"Spinosaurus", r:125, c:"#3e5c4a", s:"dino"},
+  {n:"Titanosaur", r:170, c:"#7a6f63", s:"dino"}
+];
+const STAGES = [1, 3, 5, 7, 9, 11, 13];
+const WORLDS = [["#4f8f3c","#5c9c46","#3f7a35"],["#4f8f3c","#5c9c46","#3f7a35"],["#3e7f8c","#4a92a0","#2f6b77"],["#3d6b2f","#4a7a36","#2f5a26"],["#5a6b2f","#6a7a38","#4a5a26"],["#2f5a3a","#3a6a45","#24492e"],["#4a3f2a","#5a4c33","#3a3121"]];
+
+// ---------- state ----------
+let phase = "start", stage = 0, xp = 0, hunger = 1, stamina = 1, score = 0, dashT = 0, timeAlive = 0, best = +(store.get("ev-best") || 0), bestStage = +(store.get("ev-bstage") || 0);
+let P = {x:0, y:0, vx:0, vy:0, r:6, dir:0};
+let mobs = [], fx = [], swoop = null, swoopIn = 12, zoom = 1, slowmo = 0, banner = null, deathWhy = "";
+let combo = 0, comboT = 0, chomp = 0, shake = 0, pops = [], birds = [], birdIn = 4, warns = [];
+const nameId = n => (n || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "player";
+let me = nameId(store.get("ev-nick") || ""), rows = [], boardReady = false, lastRank = 0, rankCD = 0;
+// ---------- sound ----------
+let AC = null, muted = store.get("ev-mute") === "1";
+function audioInit(){ try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === "suspended") AC.resume(); }catch(e){ AC = null; } }
+function tone(f, dur, type, vol, when, f2){
+  if(!AC || muted) return;
+  try{
+    const t0 = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(f, t0); if(f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(vol || 0.1, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  }catch(e){}
+}
+const an = n => (/^[AEIOU]/.test(n) ? "an " : "a ") + n;
+const need = () => 100 + stage * 25;
+const pr = () => SP[STAGES[stage]].r * (1 + 0.28 * xp / need());
+
+function reset(){
+  lastRank = 0; rankCD = 0; if(typeof loadBoard === "function"){ loadBoard(); newRun(); }
+  stage = 0; xp = 0; hunger = 1; stamina = 1; score = 0; dashT = 0; timeAlive = 0; swoop = null; swoopIn = 14; slowmo = 0; banner = null;
+  P = {x:0, y:0, vx:0, vy:0, r:pr(), dir:0}; mobs = []; fx = []; combo = 0; comboT = 0; chomp = 0; shake = 0; pops = []; birds = []; birdIn = 5; warns = [];
+  audioInit();
+  zoom = targetZoom(); phase = "play"; $("startPanel").hidden = true; $("endPanel").hidden = true;
+  for(let i = 0; i < 46; i++) spawn(true);
+  hud();
+}
+const targetZoom = () => Math.min(W, H) * 0.045 / P.r;
+
+function spawn(anywhere){
+  const p = P.r, view = Math.max(W, H) / zoom / 2;
+  const roll = Math.random(), danger = Math.min(0.3, 0.16 + stage * 0.022);
+  let pool;
+  if(roll < 0.64) pool = SP.filter(s => s.r < p*0.85 && s.r > p*0.22);
+  else if(roll < 0.64 + danger) pool = SP.filter(s => s.r > p*1.18 && s.r < p*2.7);
+  else pool = SP.filter(s => Math.abs(s.r - p) / p < 0.25);
+  if(!pool.length) pool = SP.filter(s => s.r < p*0.85);
+  if(!pool.length) return;
+  const sp = pick(pool), r = sp.r * rnd(0.9, 1.1);
+  const a = Math.random() * Math.PI * 2, d = anywhere && sp.r < p ? rnd(view*0.4, view*1.6) : rnd(view*1.15, view*1.7);
+  mobs.push({sp, r, x: P.x + Math.cos(a)*d, y: P.y + Math.sin(a)*d, dir: Math.random()*7, vx:0, vy:0, wand: rnd(0, 3), chase: 0, rest: 0, zig: Math.random()*7});
+}
+
+// ---------- input ----------
+let joy = null, keys = {};
+game.addEventListener("pointerdown", e => {
+  if(e.target.closest(".overlay") || e.target.closest(".dash")) return;
+  if(joy && joy.id !== e.pointerId){ dash(); return; }
+  const r = game.getBoundingClientRect();
+  joy = {id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top, dx: 0, dy: 0};
+  try{ game.setPointerCapture(e.pointerId); }catch(err){}
+});
+game.addEventListener("pointermove", e => {
+  if(!joy || joy.id !== e.pointerId) return;
+  const r = game.getBoundingClientRect(); joy.dx = e.clientX - r.left - joy.ox; joy.dy = e.clientY - r.top - joy.oy;
+});
+const endJoy = e => { if(joy && joy.id === e.pointerId) joy = null; };
+game.addEventListener("pointerup", endJoy); game.addEventListener("pointercancel", endJoy);
+$("dashBtn").addEventListener("pointerdown", e => { e.stopPropagation(); e.preventDefault(); dash(); });
+document.addEventListener("keydown", e => { if(e.target.tagName === "INPUT") return; keys[e.code] = true; if(e.code === "Space"){ e.preventDefault(); if(!e.repeat) dash(); } });
+document.addEventListener("keyup", e => { keys[e.code] = false; });
+function dash(){ if(phase !== "play" || stamina < 0.45 || dashT > 0) return; stamina -= 0.45; dashT = 0.55; }
+
+// ---------- update ----------
+function step(rdt){
+  if(phase !== "play") return;
+  if(slowmo > 0){ slowmo -= rdt; }
+  const dt = slowmo > 0 ? rdt * 0.25 : rdt;
+  timeAlive += dt;
+  P.r = pr();
+  // movement
+  let mx = 0, my = 0;
+  if(joy){ const m = Math.hypot(joy.dx, joy.dy); if(m > 6){ const k = Math.min(1, m / 50); mx = joy.dx / m * k; my = joy.dy / m * k; } }
+  const kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), ky = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  if(kx || ky){ const m = Math.hypot(kx, ky); mx = kx/m; my = ky/m; }
+  const spd = P.r * 4.3 * (dashT > 0 ? 2.1 : 1);
+  const turn = Math.min(1, dt * (11 - stage * 1.1));
+  P.vx += (mx * spd - P.vx) * turn; P.vy += (my * spd - P.vy) * turn;
+  P.x += P.vx * dt; P.y += P.vy * dt;
+  if(Math.hypot(P.vx, P.vy) > P.r * 0.3) P.dir = Math.atan2(P.vy, P.vx);
+  if(dashT > 0) dashT -= dt;
+  stamina = Math.min(1, stamina + dt * 0.22);
+  hunger -= dt * 0.027 * (1 + stage * 0.2);
+  if(hunger <= 0) return die("You starved. Eat more, little one.");
+  // mobs
+  const view = Math.max(W, H) / zoom / 2;
+  for(const m of mobs){
+    const dx = P.x - m.x, dy = P.y - m.y, d = Math.hypot(dx, dy) || 1;
+    const bigger = m.r > P.r * 1.1, smaller = m.r < P.r * 0.9;
+    let tx = Math.cos(m.dir), ty = Math.sin(m.dir), s = P.r * 1.2;
+    m.wand -= dt; if(m.wand <= 0){ m.dir += rnd(-1.4, 1.4); m.wand = rnd(1, 3); }
+    if(m.rest > 0) m.rest -= dt;
+    if(bigger && d < P.r * (10 + stage * 0.7) && m.rest <= 0 && timeAlive > 1.5){
+      m.chase += dt; tx = dx/d; ty = dy/d; s = P.r * (3.0 + stage * 0.2) * (m.sp.n === "Spider" || m.sp.s === "dino" ? 1.05 : 1);
+      if(m.chase > 9){ m.chase = 0; m.rest = 3.5; pops.push({x: m.x, y: m.y - m.r*1.6, t: "gave up", c: "#ffffff", life: 1, s: 0.8}); }
+    } else if(smaller && d < P.r * 11){
+      tx = -dx/d; ty = -dy/d; s = P.r * (2.3 + stage * 0.2);
+      if(stage >= 2){ m.zig += dt * 6; const z = Math.sin(m.zig) * 0.9; const ox = tx; tx = tx*Math.cos(z) - ty*Math.sin(z); ty = ox*Math.sin(z) + ty*Math.cos(z); }
+    } else if(m.prey && !m.prey.gone){
+      const ex = m.prey.x - m.x, ey = m.prey.y - m.y, ed = Math.hypot(ex, ey) || 1;
+      if(ed > m.r * 10){ m.prey = null; } else { tx = ex/ed; ty = ey/ed; s = P.r * 2.6; }
+      m.chase = Math.max(0, m.chase - dt);
+    } else { m.chase = Math.max(0, m.chase - dt); m.prey = null; }
+    // look for something smaller to hunt (not you)
+    m.look = (m.look || 0) - dt;
+    if(m.look <= 0){ m.look = rnd(0.4, 0.9); if(!m.prey){ let bestD = m.r * 9; for(const o of mobs){ if(o !== m && !o.gone && o.r < m.r * 0.8){ const od = Math.hypot(o.x - m.x, o.y - m.y); if(od < bestD){ bestD = od; m.prey = o; } } } } }
+    m.vx += (tx * s - m.vx) * Math.min(1, dt*5); m.vy += (ty * s - m.vy) * Math.min(1, dt*5);
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    if(Math.hypot(m.vx, m.vy) > 1) m.dir = Math.atan2(m.vy, m.vx);
+    // contact
+    if(d < (m.r + P.r) * 0.8){
+      if(smaller){ eat(m); }
+      else if(bigger){ return die(`Eaten by ${an(m.sp.n)} while you were ${an(SP[STAGES[stage]].n)}.`); }
+      else { m.x -= dx/d * 2; m.y -= dy/d * 2; }
+    }
+    if(d > view * 2.4) m.gone = true;
+  }
+  // creatures eat each other
+  for(const m of mobs){ if(m.gone) continue; for(const o of mobs){ if(o === m || o.gone || o.r >= m.r * 0.85) continue; if(Math.hypot(o.x - m.x, o.y - m.y) < (m.r + o.r) * 0.6){ o.gone = true; m.r = Math.min(m.sp.r * 1.35, m.r * 1.03); m.prey = null; if(Math.hypot(o.x - P.x, o.y - P.y) < view) { burst(o.x, o.y, o.sp.c, 5, o.r); } } } }
+  // birds
+  if(timeAlive > 3){
+    birdIn -= dt;
+    if(birdIn <= 0){
+      birdIn = rnd(3.2, 6) / (1 + stage * 0.1);
+      const a = Math.random() * Math.PI * 2, d0 = view * 1.25;
+      const sx = P.x + Math.cos(a) * d0, sy = P.y + Math.sin(a) * d0, txp = P.x + P.vx * 0.7, typ = P.y + P.vy * 0.7;
+      const dd = Math.hypot(txp - sx, typ - sy) || 1, bs = P.r * (7.5 + stage * 0.3);
+      warns.push({a: Math.atan2(sy - P.y, sx - P.x), life: 0.9, bird: {x: sx, y: sy, vx: (txp - sx)/dd * bs, vy: (typ - sy)/dd * bs, r: P.r * 1.4, ptero: stage >= 5}});
+    }
+  }
+  for(const w of warns){ w.life -= dt; if(w.life <= 0){ birds.push(w.bird); tone(900, 0.18, "triangle", 0.05, 0, 1300); } }
+  warns = warns.filter(w => w.life > 0);
+  for(const b of birds){
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    for(const o of mobs) if(!o.gone && o.r < b.r * 0.7 && Math.hypot(o.x - b.x, o.y - b.y) < b.r) o.gone = true;
+    if(!b.hit && Math.hypot(P.x - b.x, P.y - b.y) < (b.r + P.r) * 0.7){
+      b.hit = true; hunger -= 0.3; shake = 10; P.vx += b.vx * 0.5; P.vy += b.vy * 0.5;
+      banner = {t: b.ptero ? "PTERO STRIKE!" : "PECKED!", c: "#ff6b6b", life: 1}; tone(180, 0.3, "sawtooth", 0.1, 0, 70);
+      if(hunger <= 0) return die(b.ptero ? "A pterodactyl got you." : "A bird got you.");
+    }
+    if(Math.hypot(P.x - b.x, P.y - b.y) > view * 3) b.gone = true;
+  }
+  birds = birds.filter(b => !b.gone);
+  mobs = mobs.filter(m => !m.gone);
+  const want = 62 + stage * 3;
+  while(mobs.length < want) spawn(false);
+  // swoop / meteor
+  if(stage >= 2){
+    if(!swoop){ swoopIn -= dt; if(swoopIn <= 0){ swoop = {x: P.x + P.vx*1.3, y: P.y + P.vy*1.3, r: P.r*2.6, t: 1.6}; } }
+    else {
+      swoop.t -= dt;
+      if(swoop.t <= 0){
+        const hit = Math.hypot(P.x - swoop.x, P.y - swoop.y) < swoop.r;
+        burst(swoop.x, swoop.y, stage >= 5 ? "#ff8a3d" : "#ffffff", 18, swoop.r*0.5);
+        if(hit){ hunger -= 0.45; banner = {t: stage >= 5 ? "METEOR HIT!" : "SNATCHED!", c: "#ff6b6b", life: 1.2}; if(hunger <= 0) return die(stage >= 5 ? "A meteor got you." : "A hawk snatched you up."); }
+        else banner = {t: "DODGED!", c: "#7fd3ff", life: 0.9};
+        swoop = null; swoopIn = rnd(13, 20) / (1 + stage * 0.08);
+      }
+    }
+  }
+  for(const f of fx){ f.x += f.vx*dt; f.y += f.vy*dt; f.life -= dt; } fx = fx.filter(f => f.life > 0);
+  if(banner){ banner.life -= rdt; if(banner.life <= 0) banner = null; }
+  if(rankCD > 0) rankCD -= rdt;
+  for(const p of pops){ p.y -= P.r * 3 * dt; p.life -= rdt; } pops = pops.filter(p => p.life > 0);
+  if(comboT > 0){ comboT -= rdt; if(comboT <= 0){ combo = 0; $("combo").classList.remove("on"); } }
+  chomp = Math.max(0, chomp - rdt * 5); shake = Math.max(0, shake - rdt * 30);
+  zoom += (targetZoom() - zoom) * Math.min(1, rdt * 2.5);
+  hud();
+}
+function eat(m){
+  m.gone = true;
+  const ratio = m.r / P.r;
+  xp += 100 * ratio * ratio * 0.6;
+  hunger = Math.min(1, hunger + 0.07 + 0.3 * ratio * ratio);
+  combo = comboT > 0 ? combo + 1 : 1; comboT = 1.8;
+  const mult = Math.min(3, 1 + (combo - 1) * 0.25), pts = Math.round(m.r * 5 * mult);
+  score += pts; chomp = 1; shake = Math.max(shake, 2 + ratio * 4);
+  burst(m.x, m.y, m.sp.c, 12, m.r); burst(m.x, m.y, "#ffffff", 5, m.r * 0.6);
+  pops.push({x: m.x, y: m.y - m.r, t: "+" + pts, c: combo > 2 ? "#ffe066" : "#ffffff", life: 0.8, s: 1 + Math.min(combo, 6) * 0.08});
+  tone(420 + Math.min(combo, 10) * 55, 0.08, "square", 0.05); tone(840 + Math.min(combo, 10) * 90, 0.07, "sine", 0.05, 0.035);
+  if(combo >= 2){ const c = $("combo"); c.textContent = "COMBO x" + combo; c.classList.remove("on"); void c.offsetWidth; c.classList.add("on"); }
+  const xm = $("xpm"); xm.classList.remove("pulse"); void xm.offsetWidth; xm.classList.add("pulse");
+  if(xp >= need()){
+    if(stage < STAGES.length - 1){
+      stage++; xp = 0; slowmo = 0.9; hunger = Math.min(1, hunger + 0.3);
+      const ev = $("evo"); $("evoName").textContent = SP[STAGES[stage]].n.toUpperCase(); $("evoSub").textContent = "+" + (500*stage) + " · new prey unlocked";
+      ev.classList.remove("show"); void ev.offsetWidth; ev.classList.add("show");
+      const fl = $("flash"); fl.classList.remove("show"); void fl.offsetWidth; fl.classList.add("show");
+      [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, "triangle", 0.09, i * 0.09)); shake = 14;
+      score += 500 * stage;
+      mobs = mobs.filter(o => !(o.r > pr()*1.1 && Math.hypot(o.x - P.x, o.y - P.y) < pr()*12));
+      burst(P.x, P.y, "#ffe066", 40, P.r*2); burst(P.x, P.y, "#ffffff", 20, P.r*1.5);
+    } else { xp = need() * 0.999; score += 50; }
+  }
+}
+function burst(x, y, c, n, sz){ for(let i = 0; i < n; i++){ const a = Math.random()*7, v = rnd(0.5, 2) * sz * 2; fx.push({x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, c, life: rnd(.3,.7), s: sz*0.25}); } }
+function die(why){
+  phase = "over"; deathWhy = why; [400, 300, 200, 120].forEach((f, i) => tone(f, 0.2, "sawtooth", 0.07, i * 0.12));
+  const isBest = score > best; if(isBest){ best = score; store.set("ev-best", best); }
+  if(stage > bestStage){ bestStage = stage; store.set("ev-bstage", stage); }
+  $("endTitle").textContent = why.startsWith("You starved") ? "Starved!" : why.includes("meteor") ? "Extinct!" : why.includes("hawk") ? "Snatched!" : "Eaten!";
+  $("endWhy").textContent = why;
+  $("endScore").textContent = score.toLocaleString();
+  $("endInfo").textContent = `Reached ${SP[STAGES[stage]].n} · survived ${Math.floor(timeAlive)}s · ` + (isBest && score > 0 ? "new personal best!" : "best: " + best.toLocaleString());
+  $("endPanel").hidden = false; $("status").textContent = "Saving your score..."; submit(score, stage);
+}
+function hud(){
+  if(boardReady && phase === "play"){
+    const others = rows.filter(r => r.key !== me), rk = 1 + others.filter(r => r.best >= score).length;
+    $("rank").textContent = "#" + rk + (rk > others.length && others.length >= 50 ? "+" : "");
+    if(lastRank && rk < lastRank && rankCD <= 0){
+      const passed = others[rk - 1];
+      banner = {t: rk === 1 ? "#1! TOP OF THE BOARD" : "#" + rk + "! Passed " + (passed ? String(passed.nick || "someone").slice(0, 16) : "someone"), c: "#7fd3ff", life: 1.6};
+      [880, 1175, 1568].forEach((f, i) => tone(f, 0.14, "triangle", 0.07, i * 0.07)); rankCD = 0.8;
+    }
+    lastRank = rk;
+  }
+  $("stage").textContent = SP[STAGES[stage]].n; $("nextF").textContent = stage < STAGES.length - 1 ? "next: " + SP[STAGES[stage+1]].n : "apex predator";
+  $("score").textContent = score.toLocaleString();
+  $("xpb").style.width = Math.min(100, xp / need() * 100) + "%";
+  $("hgb").style.width = Math.max(0, hunger * 100) + "%";
+  $("hgb").style.background = hunger < 0.25 ? "#e5484d" : "";
+  $("stb").style.width = stamina * 100 + "%";
+}
+
+// ---------- draw ----------
+const hash = (x, y) => { const v = Math.sin(x*127.1 + y*311.7)*43758.5453; return v - Math.floor(v); };
+function draw(){
+  const sh = shake > 0 ? shake : 0;
+  ctx.setTransform(DPR, 0, 0, DPR, (Math.random() - .5) * sh * DPR, (Math.random() - .5) * sh * DPR);
+  const pal = WORLDS[stage];
+  ctx.fillStyle = pal[0]; ctx.fillRect(0, 0, W, H);
+  // ground decor in world space
+  const cell = P.r * 6, z = zoom;
+  const x0 = Math.floor((P.x - W/2/z) / cell), x1 = Math.ceil((P.x + W/2/z) / cell), y0 = Math.floor((P.y - H/2/z) / cell), y1 = Math.ceil((P.y + H/2/z) / cell);
+  for(let i = x0; i <= x1; i++) for(let j = y0; j <= y1; j++){
+    const h = hash(i, j); if(h < 0.45) continue;
+    const wx = (i + hash(j, i)) * cell, wy = (j + h) * cell, sx = (wx - P.x)*z + W/2, sy = (wy - P.y)*z + H/2, s = cell * z * (0.12 + h*0.12);
+    ctx.fillStyle = h > 0.8 ? pal[1] : pal[2]; ctx.beginPath(); ctx.ellipse(sx, sy, s*1.6, s, h*3, 0, 7); ctx.fill();
+  }
+  const S = (x, y) => [(x - P.x)*z + W/2, (y - P.y)*z + H/2];
+  // swoop shadow
+  if(swoop){
+    const [sx, sy] = S(swoop.x, swoop.y), k = 1 - swoop.t / 1.6;
+    ctx.fillStyle = `rgba(0,0,0,${0.15 + k*0.35})`; ctx.beginPath(); ctx.arc(sx, sy, swoop.r*z, 0, 7); ctx.fill();
+    ctx.strokeStyle = stage >= 5 ? "#ff8a3d" : "#ffffff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, swoop.r*z*(1 - k*0.85), 0, 7); ctx.stroke();
+  }
+  for(const m of mobs){ const [sx, sy] = S(m.x, m.y); if(sx < -m.r*z*3 || sx > W + m.r*z*3 || sy < -m.r*z*3 || sy > H + m.r*z*3) continue; creature(sx, sy, m.r*z, m.dir, m.sp, m.r < P.r*0.9 ? "#7dff5a" : m.r > P.r*1.1 ? "#ff4d4d" : null); }
+  creature(W/2, H/2, P.r*z*(1 + chomp*0.22), P.dir, SP[STAGES[stage]], dashT > 0 ? "#7fd3ff" : "#ffffff", true);
+  for(const b of birds){ const [bx, by] = S(b.x, b.y); drawBird(bx, by, b.r*z, Math.atan2(b.vy, b.vx), b.ptero); }
+  for(const w of warns){ const ex = W/2 + Math.cos(w.a) * (W/2 - 26), ey = H/2 + Math.sin(w.a) * (H/2 - 26), cx = clamp(ex, 26, W - 26), cy = clamp(ey, 70, H - 26);
+    ctx.globalAlpha = 0.6 + 0.4*Math.sin(w.life * 30); ctx.fillStyle = "#ff4d4d"; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "400 20px 'Lilita One', Impact, sans-serif"; ctx.textAlign = "center"; ctx.fillText("!", cx, cy + 7); ctx.globalAlpha = 1; }
+  ctx.textAlign = "center";
+  for(const p of pops){ const [px, py] = S(p.x, p.y); ctx.globalAlpha = Math.min(1, p.life * 2.5); ctx.font = `400 ${Math.round(20 * (p.s || 1))}px 'Lilita One', Impact, sans-serif`; ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillText(p.t, px + 1.5, py + 2); ctx.fillStyle = p.c; ctx.fillText(p.t, px, py); }
+  ctx.globalAlpha = 1;
+  for(const f of fx){ const [sx, sy] = S(f.x, f.y); ctx.globalAlpha = Math.min(1, f.life*2); ctx.fillStyle = f.c; ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.5, f.s*z), 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // joystick
+  if(joy){ ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 50, 0, 7); ctx.stroke(); const m = Math.hypot(joy.dx, joy.dy), k = m > 50 ? 50/m : 1; ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(joy.ox + joy.dx*k, joy.oy + joy.dy*k, 18, 0, 7); ctx.fill(); }
+  if(hunger < 0.25 && phase === "play"){ ctx.fillStyle = `rgba(229,72,77,${0.12 + 0.08*Math.sin(timeAlive*10)})`; ctx.fillRect(0, 0, W, H); }
+  if(banner){ ctx.globalAlpha = Math.min(1, banner.life*2); ctx.textAlign = "center"; const fs = Math.min(W*0.08, 40); ctx.font = `400 ${fs}px 'Lilita One', Impact, sans-serif`; ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillText(banner.t, W/2 + 2, H*0.3 + 3); ctx.fillStyle = banner.c; ctx.fillText(banner.t, W/2, H*0.3); ctx.globalAlpha = 1; }
+}
+function drawBird(x, y, r, dir, ptero){
+  ctx.save(); ctx.translate(x + r*0.6, y + r*0.9); ctx.rotate(dir); ctx.fillStyle = "rgba(0,0,0,.22)"; ctx.beginPath(); ctx.ellipse(0, 0, r*0.9, r*0.5, 0, 0, 7); ctx.fill(); ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(dir);
+  const flap = Math.sin(performance.now()/1000 * 14) * 0.5, c = ptero ? "#a0522d" : "#5b3d26";
+  ctx.fillStyle = c;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-r*0.4, -r*(1.3 + flap)); ctx.lineTo(r*0.3, -r*0.2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-r*0.4, r*(1.3 + flap)); ctx.lineTo(r*0.3, r*0.2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 0, r*0.7, r*0.28, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = ptero ? "#c0703a" : "#f2f2f2"; ctx.beginPath(); ctx.arc(r*0.65, 0, r*0.22, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ffc23d"; ctx.beginPath(); ctx.moveTo(r*0.82, -r*0.07); ctx.lineTo(r*(ptero ? 1.35 : 1.05), 0); ctx.lineTo(r*0.82, r*0.07); ctx.fill();
+  ctx.strokeStyle = "#ff4d4d"; ctx.lineWidth = Math.max(2, r*0.1); ctx.beginPath(); ctx.arc(0, 0, r*1.2, 0, 7); ctx.stroke();
+  ctx.restore();
+}
+function creature(x, y, r, dir, sp, ring, isPlayer){
+  ctx.save(); ctx.translate(x, y);
+  if(ring){ ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, r*0.12); ctx.globalAlpha = isPlayer ? .9 : .85; ctx.beginPath(); ctx.arc(0, 0, r*1.25, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  ctx.rotate(dir);
+  const c = sp.c, t = performance.now()/1000;
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(r*0.1, r*0.2, r*1.05, r*0.75, 0, 0, 7); ctx.fill();
+  if(sp.s === "bug"){
+    ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = Math.max(1, r*0.12);
+    for(let i = -1; i <= 1; i++){ const w = Math.sin(t*20 + i)*r*0.15; ctx.beginPath(); ctx.moveTo(i*r*0.35, 0); ctx.lineTo(i*r*0.35 + w, -r*1.05); ctx.moveTo(i*r*0.35, 0); ctx.lineTo(i*r*0.35 - w, r*1.05); ctx.stroke(); }
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(-r*0.15, 0, r*0.85, r*0.62, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(r*0.75, 0, r*0.38, 0, 7); ctx.fill();
+    if(sp.n === "Ladybug"){ ctx.fillStyle = "#111"; for(const [a,b] of [[-.4,-.3],[-.4,.3],[0,-.25],[0,.25]]){ ctx.beginPath(); ctx.arc(a*r, b*r, r*0.12, 0, 7); ctx.fill(); } }
+  } else if(sp.s === "frog"){
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, 0, r, r*0.85, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3a8f3e"; ctx.beginPath(); ctx.ellipse(-r*0.6, -r*0.75, r*0.35, r*0.2, .5, 0, 7); ctx.ellipse(-r*0.6, r*0.75, r*0.35, r*0.2, -.5, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(r*0.55, -r*0.38, r*0.22, 0, 7); ctx.arc(r*0.55, r*0.38, r*0.22, 0, 7); ctx.fill();
+  } else if(sp.s === "snake"){
+    ctx.strokeStyle = c; ctx.lineCap = "round"; ctx.lineWidth = r*0.7;
+    ctx.beginPath(); for(let i = 0; i <= 10; i++){ const px = r*0.8 - i*r*0.32, py = Math.sin(t*8 - i*0.8)*r*0.35; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(r*0.95, 0, r*0.45, r*0.35, 0, 0, 7); ctx.fill();
+  } else if(sp.s === "mammal"){
+    ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(-r*1.05, Math.sin(t*10)*r*0.15, r*0.5, r*0.2, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-r*0.1, 0, r*0.9, r*0.6, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(r*0.75, 0, r*0.42, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(r*0.6, -r*0.25); ctx.lineTo(r*0.5, -r*0.65); ctx.lineTo(r*0.85, -r*0.35); ctx.moveTo(r*0.6, r*0.25); ctx.lineTo(r*0.5, r*0.65); ctx.lineTo(r*0.85, r*0.35); ctx.fill();
+    ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(r*1.15, 0, r*0.09, 0, 7); ctx.fill();
+  } else {
+    ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-r*0.5, -r*0.3); ctx.lineTo(-r*1.6, Math.sin(t*6)*r*0.2); ctx.lineTo(-r*0.5, r*0.3); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-r*0.1, 0, r*0.85, r*0.55, 0, 0, 7); ctx.fill();
+    if(sp.n === "Triceratops"){ ctx.fillStyle = "#b59a72"; ctx.beginPath(); ctx.arc(r*0.55, 0, r*0.55, -1.6, 1.6); ctx.fill(); ctx.fillStyle = "#eee"; ctx.beginPath(); ctx.moveTo(r*0.9, -r*0.2); ctx.lineTo(r*1.5, -r*0.3); ctx.lineTo(r*0.9, -r*0.05); ctx.moveTo(r*0.9, r*0.2); ctx.lineTo(r*1.5, r*0.3); ctx.lineTo(r*0.9, r*0.05); ctx.fill(); ctx.fillStyle = c; }
+    if(sp.n === "Spinosaurus"){ ctx.fillStyle = "#b5523a"; ctx.beginPath(); ctx.ellipse(-r*0.2, 0, r*0.7, r*0.15, 0, 0, 7); ctx.fill(); ctx.fillStyle = c; }
+    ctx.beginPath(); ctx.ellipse(r*0.85, 0, r*0.5, r*0.35, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(r*0.95, -r*0.18, r*0.08, 0, 7); ctx.arc(r*0.95, r*0.18, r*0.08, 0, 7); ctx.fill();
+  }
+  if(isPlayer){ ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(r*0.85, -r*0.18, Math.max(1.5, r*0.1), 0, 7); ctx.arc(r*0.85, r*0.18, Math.max(1.5, r*0.1), 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+let last = performance.now();
+function loop(now){ const dt = Math.min(0.033, (now - last)/1000); last = now; if(W){ step(dt); draw(); } requestAnimationFrame(loop); }
+
+$("play").addEventListener("click", () => {
+  const v = ($("startNick").value || "").trim().slice(0, 16);
+  if(!v){ toast("Type your name first."); $("startNick").focus(); return; }
+  if(v !== nick){ nick = v; store.set("ev-nick", nick); me = nameId(nick); }
+  reset();
+});
+$("startNick").addEventListener("keydown", e => { if(e.key === "Enter") $("play").click(); });
+$("startNick").addEventListener("input", () => { me = nameId($("startNick").value || nick); if(boardReady) renderBoard(); });
+const muteLbl = () => $("mute").textContent = muted ? "Sound off" : "Sound on"; muteLbl();
+$("mute").addEventListener("pointerdown", e => e.stopPropagation());
+$("mute").addEventListener("click", () => { muted = !muted; store.set("ev-mute", muted ? "1" : "0"); muteLbl(); audioInit(); });
+$("again").addEventListener("click", reset);
+$("brag").addEventListener("click", async () => {
+  const text = `I evolved into a ${SP[STAGES[stage]].n} and scored ${score.toLocaleString()} in Eat & Evolve. Can you reach T-Rex?` + (SHARE_URL ? " " + SHARE_URL : "");
+  try{ await navigator.clipboard.writeText(text); toast("Copied. Send it to your group chat."); }catch(e){ toast(text); }
+});
+let tt = 0;
+function toast(m){ const el = $("toast"); el.textContent = m; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 3000); }
+
+// ---------- leaderboard (via the game API) ----------
+const API = location.hostname.endsWith("netlify.app") ? "/api" : "https://eat-evolve.netlify.app/api";
+let runToken = null;
+function newRun(){ runToken = null; fetch(API + "/start", {method: "POST"}).then(r => r.ok ? r.json() : null).then(j => { runToken = j && j.token; }).catch(() => {}); }
+let nick = store.get("ev-nick") || ""; $("startNick").value = nick;
+const db = true;
+function renderBoard(){
+  document.querySelectorAll(".lbList").forEach(list => renderInto(list));
+  document.querySelectorAll(".lbStatus").forEach(el => el.textContent = rows.length ? "" : "No scores yet. Be the first.");
+}
+function renderInto(list){
+  list.textContent = "";
+  const top = rows.slice(0, 10), mi = rows.findIndex(r => r.key === me);
+  const show = top.map((r, i) => [r, i]); if(mi >= 10) show.push([rows[mi], mi]);
+  show.forEach(([r, i]) => {
+    const li = document.createElement("li"); li.className = "r" + (r.key === me ? " me" : "");
+    const a = document.createElement("span"); a.className = "k"; a.textContent = i + 1;
+    const b = document.createElement("span"); b.className = "n"; b.textContent = String(r.nick || "Someone").slice(0, 16) + (r.key === me ? " (you) " : " ");
+    const sm = document.createElement("small"); const st = Number(r.stage); sm.textContent = Number.isInteger(st) && st >= 0 && st < STAGES.length ? SP[STAGES[st]].n : ""; b.appendChild(sm);
+    const c = document.createElement("span"); c.className = "s"; c.textContent = (Number(r.best) || 0).toLocaleString();
+    li.append(a, b, c); list.appendChild(li);
+  });
+}
+async function loadBoard(){
+  if(!db){ document.querySelectorAll(".lbStatus").forEach(el => el.textContent = "Leaderboard not set up."); return; }
+  try{
+    const res = await fetch(API + "/board", {cache: "no-store"});
+    if(!res.ok) throw new Error(res.status);
+    const data = await res.json(), byName = new Map();
+    for(const x of (Array.isArray(data) ? data : [])){
+      const r = {nick: String(x.nick || ""), best: Number(x.best) || 0, stage: Number(x.stage) || 0};
+      r.key = nameId(r.nick); const o = byName.get(r.key); if(!o || r.best > o.best) byName.set(r.key, r);
+    }
+    rows = [...byName.values()].sort((a, b) => b.best - a.best); boardReady = true;
+    renderBoard();
+  }catch(e){ document.querySelectorAll(".lbStatus").forEach(el => el.textContent = "Couldn't load the leaderboard right now."); }
+}
+async function submit(v, st){
+  if(!db) return;
+  const mine = rows.find(r => r.key === me);
+  const tok = runToken; runToken = null;
+  if(v <= 0 || !tok || (mine && v <= mine.best)){ await loadBoard(); return; }
+  try{
+    const res = await fetch(API + "/submit", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({token: tok, nick: (nick || "Critter").slice(0, 16), score: Math.round(v), stage: Math.max(0, Math.min(6, st || 0))})});
+    if(!res.ok && res.status >= 500) throw new Error(res.status);
+    await loadBoard();
+  }catch(e){ $("status").textContent = "Couldn't save to the leaderboard."; }
+}
+loadBoard();
+
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
