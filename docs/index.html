@@ -205,7 +205,9 @@ function tone(f, dur, type, vol, when, f2){
   }catch(e){}
 }
 const an = n => (/^[AEIOU]/.test(n) ? "an " : "a ") + n;
-const need = () => 85 + stage * 20;
+// Ant to Snake is the easy ramp. From Fox on, the original (hard) tuning kicks in.
+const HARD = () => stage >= 4;
+const need = () => HARD() ? 100 + stage * 25 : 85 + stage * 20;
 const pr = () => SP[STAGES[stage]].r * (1 + 0.28 * xp / need());
 
 function reset(){
@@ -221,10 +223,10 @@ const targetZoom = () => Math.min(W, H) * 0.045 / P.r;
 
 function spawn(anywhere){
   const p = P.r, view = Math.max(W, H) / zoom / 2;
-  const roll = Math.random(), danger = Math.min(0.24, 0.12 + stage * 0.02);
+  const roll = Math.random(), danger = HARD() ? Math.min(0.3, 0.16 + stage * 0.022) : Math.min(0.24, 0.12 + stage * 0.02), preyShare = HARD() ? 0.64 : 0.72;
   let pool;
-  if(roll < 0.72) pool = SP.filter(s => s.r < p*0.85 && s.r > p*0.22);
-  else if(roll < 0.72 + danger) pool = SP.filter(s => s.r > p*1.18 && s.r < p*2.7);
+  if(roll < preyShare) pool = SP.filter(s => s.r < p*0.85 && s.r > p*0.22);
+  else if(roll < preyShare + danger) pool = SP.filter(s => s.r > p*1.18 && s.r < p*2.7);
   else pool = SP.filter(s => Math.abs(s.r - p) / p < 0.25);
   if(!pool.length) pool = SP.filter(s => s.r < p*0.85);
   if(!pool.length) return;
@@ -265,14 +267,14 @@ function step(rdt){
   if(joy){ const m = Math.hypot(joy.dx, joy.dy); if(m > 6){ const k = Math.min(1, m / 50); mx = joy.dx / m * k; my = joy.dy / m * k; } }
   const kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), ky = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   if(kx || ky){ const m = Math.hypot(kx, ky); mx = kx/m; my = ky/m; }
-  const spd = P.r * 4.8 * (dashT > 0 ? 2.1 : 1);
+  const spd = P.r * (HARD() ? 4.3 : 4.8) * (dashT > 0 ? 2.1 : 1);
   const turn = Math.min(1, dt * (11 - stage * 1.1));
   P.vx += (mx * spd - P.vx) * turn; P.vy += (my * spd - P.vy) * turn;
   P.x += P.vx * dt; P.y += P.vy * dt;
   if(Math.hypot(P.vx, P.vy) > P.r * 0.3) P.dir = Math.atan2(P.vy, P.vx);
   if(dashT > 0) dashT -= dt;
   stamina = Math.min(1, stamina + dt * 0.22);
-  hunger -= dt * 0.022 * (1 + stage * 0.18);
+  hunger -= dt * (HARD() ? 0.027 * (1 + stage * 0.2) : 0.022 * (1 + stage * 0.18));
   if(hunger <= 0) return die("You starved. Eat more, little one.");
   // mobs
   const view = Math.max(W, H) / zoom / 2;
@@ -282,9 +284,9 @@ function step(rdt){
     let tx = Math.cos(m.dir), ty = Math.sin(m.dir), s = P.r * 1.2;
     m.wand -= dt; if(m.wand <= 0){ m.dir += rnd(-1.4, 1.4); m.wand = rnd(1, 3); }
     if(m.rest > 0) m.rest -= dt;
-    if(bigger && d < P.r * (8.5 + stage * 0.6) && m.rest <= 0 && timeAlive > 2.5){
-      m.chase += dt; tx = dx/d; ty = dy/d; s = P.r * (2.75 + stage * 0.2) * (m.sp.n === "Spider" || m.sp.s === "dino" ? 1.05 : 1);
-      if(m.chase > 6.5){ m.chase = 0; m.rest = 4; pops.push({x: m.x, y: m.y - m.r*1.6, t: "gave up", c: "#ffffff", life: 1, s: 0.8}); }
+    if(bigger && d < P.r * (HARD() ? 10 + stage * 0.7 : 8.5 + stage * 0.6) && m.rest <= 0 && timeAlive > 2.5){
+      m.chase += dt; tx = dx/d; ty = dy/d; s = P.r * ((HARD() ? 3.0 : 2.75) + stage * 0.2) * (m.sp.n === "Spider" || m.sp.s === "dino" ? 1.05 : 1);
+      if(m.chase > (HARD() ? 9 : 6.5)){ m.chase = 0; m.rest = HARD() ? 3.5 : 4; pops.push({x: m.x, y: m.y - m.r*1.6, t: "gave up", c: "#ffffff", life: 1, s: 0.8}); }
     } else if(smaller && d < P.r * 11){
       tx = -dx/d; ty = -dy/d; s = P.r * (2.3 + stage * 0.2);
       if(stage >= 2){ m.zig += dt * 6; const z = Math.sin(m.zig) * 0.9; const ox = tx; tx = tx*Math.cos(z) - ty*Math.sin(z); ty = ox*Math.sin(z) + ty*Math.cos(z); }
@@ -313,7 +315,7 @@ function step(rdt){
   if(timeAlive > 3){
     birdIn -= dt;
     if(birdIn <= 0){
-      birdIn = rnd(4.2, 7.5) / (1 + stage * 0.1);
+      birdIn = (HARD() ? rnd(3.2, 6) : rnd(4.2, 7.5)) / (1 + stage * 0.1);
       const a = Math.random() * Math.PI * 2, d0 = view * 1.25;
       const sx = P.x + Math.cos(a) * d0, sy = P.y + Math.sin(a) * d0, txp = P.x + P.vx * 0.7, typ = P.y + P.vy * 0.7;
       const dd = Math.hypot(txp - sx, typ - sy) || 1, bs = P.r * (7.5 + stage * 0.3);
@@ -326,7 +328,7 @@ function step(rdt){
     b.x += b.vx * dt; b.y += b.vy * dt;
     for(const o of mobs) if(!o.gone && o.r < b.r * 0.7 && Math.hypot(o.x - b.x, o.y - b.y) < b.r) o.gone = true;
     if(!b.hit && Math.hypot(P.x - b.x, P.y - b.y) < (b.r + P.r) * 0.7){
-      b.hit = true; hunger -= 0.22; shake = 10; P.vx += b.vx * 0.5; P.vy += b.vy * 0.5;
+      b.hit = true; hunger -= HARD() ? 0.3 : 0.22; shake = 10; P.vx += b.vx * 0.5; P.vy += b.vy * 0.5;
       banner = {t: b.ptero ? "PTERO STRIKE!" : "PECKED!", c: "#ff6b6b", life: 1}; tone(180, 0.3, "sawtooth", 0.1, 0, 70);
       if(hunger <= 0) return die(b.ptero ? "A pterodactyl got you." : "A bird got you.");
     }
