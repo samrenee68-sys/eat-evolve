@@ -91,6 +91,16 @@ li.r.me{background:light-dark(#e8f6df,#1f3a1d);border-radius:8px}
 .status{font-size:14px;color:var(--muted);padding:6px 0}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw}
 .toast.on{opacity:1}
+.rankpop{position:fixed;left:50%;top:calc(64px + var(--ti,0px));transform:translate(-50%,-8px) scale(.9);background:linear-gradient(135deg,#ffd84d,#ff9f1c);color:#1b1300;font:400 20px/1.1 "Lilita One",Impact,sans-serif;padding:9px 16px;border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.35);opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;z-index:4;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.rankpop small{display:block;font:700 12px Nunito,sans-serif;opacity:.8}
+.rankpop.on{opacity:1;transform:translate(-50%,0) scale(1)}
+html.inapp{--ti:118px;--bi:132px}
+html.inapp .hud{top:calc(8px + var(--ti))}
+html.inapp .dash{bottom:calc(14px + var(--bi))}
+html.inapp .overlay{padding-top:calc(12px + var(--ti));padding-bottom:calc(12px + var(--bi))}
+html.inapp .evo{top:calc(34% + 40px)}
+.inapp-tip{display:none;font-size:12px;color:var(--muted);text-align:left;margin:8px 0 0}
+html.inapp .inapp-tip{display:block}
 </style>
 </head>
 <body>
@@ -124,6 +134,7 @@ li.r.me{background:light-dark(#e8f6df,#1f3a1d);border-radius:8px}
         <p>Keep your hunger up. Everything out there is hungry too, and birds keep coming. A red <b>!</b> at the edge means one is incoming.</p>
         <label for="startNick" style="display:block;text-align:left;font-size:13px;font-weight:800;color:var(--muted);margin-top:10px">Your name for the leaderboard</label>
         <input id="startNick" maxlength="16" placeholder="Type your name" autocomplete="off" style="width:100%;margin-top:4px">
+        <p class="inapp-tip">Playing inside Reddit? Tap ••• then "Open in browser" for full screen.</p>
         <p class="hint">Same name = same spot on the board. Only the best score under a name is kept, so pick something unique.</p>
         <div class="row"><button class="btn" id="play">Hatch</button></div>
         <div class="lb"><h3>Leaderboard</h3><ol class="lbList"></ol><div class="status lbStatus">Loading...</div></div>
@@ -143,9 +154,12 @@ li.r.me{background:light-dark(#e8f6df,#1f3a1d);border-radius:8px}
 
 </div>
 <div class="toast" id="toast"></div>
+<div class="rankpop" id="rankPop"></div>
 <script>
 {
 const $ = id => document.getElementById(id);
+try{ const q = new URLSearchParams(location.search); if(q.get("from") === "reddit" || /Reddit|FBAN|FBAV|Instagram|Twitter|Snapchat|TikTok|musical_ly/i.test(navigator.userAgent) || /reddit\.com/i.test(document.referrer)) document.documentElement.classList.add("inapp"); }catch(e){}
+const INSET = document.documentElement.classList.contains("inapp") ? {t: 118, b: 132} : {t: 0, b: 0};
 const SHARE_URL = location.href.startsWith("http") ? location.href.split("#")[0] : "";
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const rnd = (a,b) => a + Math.random()*(b-a), clamp = (v,a,b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random()*a.length)];
@@ -171,7 +185,7 @@ let P = {x:0, y:0, vx:0, vy:0, r:6, dir:0};
 let mobs = [], fx = [], swoop = null, swoopIn = 12, zoom = 1, slowmo = 0, banner = null, deathWhy = "";
 let combo = 0, comboT = 0, chomp = 0, shake = 0, pops = [], birds = [], birdIn = 4, warns = [];
 const nameId = n => (n || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "player";
-let me = nameId(store.get("ev-nick") || ""), rows = [], boardReady = false, lastRank = 0, rankCD = 0;
+let me = nameId(store.get("ev-nick") || ""), rows = [], boardReady = false, lastRank = 0, rankCD = 0, notifRank = 0, rpT;
 // ---------- sound ----------
 let AC = null, muted = store.get("ev-mute") === "1";
 function audioInit(){ try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === "suspended") AC.resume(); }catch(e){ AC = null; } }
@@ -189,7 +203,7 @@ const need = () => 100 + stage * 25;
 const pr = () => SP[STAGES[stage]].r * (1 + 0.28 * xp / need());
 
 function reset(){
-  lastRank = 0; rankCD = 0; if(typeof loadBoard === "function"){ loadBoard(); newRun(); }
+  lastRank = 0; rankCD = 0; notifRank = 0; if(typeof loadBoard === "function"){ loadBoard(); newRun(); }
   stage = 0; xp = 0; hunger = 1; stamina = 1; score = 0; dashT = 0; timeAlive = 0; swoop = null; swoopIn = 14; slowmo = 0; banner = null;
   P = {x:0, y:0, vx:0, vy:0, r:pr(), dir:0}; mobs = []; fx = []; combo = 0; comboT = 0; chomp = 0; shake = 0; pops = []; birds = []; birdIn = 5; warns = [];
   audioInit();
@@ -380,10 +394,14 @@ function hud(){
   if(boardReady && phase === "play"){
     const others = rows.filter(r => r.key !== me), rk = 1 + others.filter(r => r.best >= score).length;
     $("rank").textContent = "#" + rk + (rk > others.length && others.length >= 50 ? "+" : "");
-    if(lastRank && rk < lastRank && rankCD <= 0){
-      const passed = others[rk - 1];
-      banner = {t: rk === 1 ? "#1! TOP OF THE BOARD" : "#" + rk + "! Passed " + (passed ? String(passed.nick || "someone").slice(0, 16) : "someone"), c: "#7fd3ff", life: 1.6};
-      [880, 1175, 1568].forEach((f, i) => tone(f, 0.14, "triangle", 0.07, i * 0.07)); rankCD = 0.8;
+    // Spread overtake alerts: about 10 per climb no matter how big the board is, plus every spot in the top 3.
+    if(!notifRank) notifRank = rk;
+    const step = Math.max(1, Math.ceil(others.length / 10));
+    if(rk < notifRank && rankCD <= 0 && (rk <= 3 || notifRank - rk >= step)){
+      const passed = others[rk - 1], extra = notifRank - rk - 1;
+      const who = passed ? String(passed.nick || "someone").slice(0, 16) : "someone";
+      rankPop(rk === 1 ? "#1! Top of the board" : "#" + rk + "! Passed " + who + (extra > 0 ? " +" + extra : ""), rk === 1 ? "nobody left to beat" : (rk - 1) + " to go");
+      [880, 1175, 1568].forEach((f, i) => tone(f, 0.14, "triangle", 0.07, i * 0.07)); rankCD = 1.2; notifRank = rk;
     }
     lastRank = rk;
   }
@@ -420,7 +438,7 @@ function draw(){
   for(const m of mobs){ const [sx, sy] = S(m.x, m.y); if(sx < -m.r*z*3 || sx > W + m.r*z*3 || sy < -m.r*z*3 || sy > H + m.r*z*3) continue; creature(sx, sy, m.r*z, m.dir, m.sp, m.r < P.r*0.9 ? "#7dff5a" : m.r > P.r*1.1 ? "#ff4d4d" : null); }
   creature(W/2, H/2, P.r*z*(1 + chomp*0.22), P.dir, SP[STAGES[stage]], dashT > 0 ? "#7fd3ff" : "#ffffff", true);
   for(const b of birds){ const [bx, by] = S(b.x, b.y); drawBird(bx, by, b.r*z, Math.atan2(b.vy, b.vx), b.ptero); }
-  for(const w of warns){ const ex = W/2 + Math.cos(w.a) * (W/2 - 26), ey = H/2 + Math.sin(w.a) * (H/2 - 26), cx = clamp(ex, 26, W - 26), cy = clamp(ey, 70, H - 26);
+  for(const w of warns){ const ex = W/2 + Math.cos(w.a) * (W/2 - 26), ey = H/2 + Math.sin(w.a) * (H/2 - 26), cx = clamp(ex, 26, W - 26), cy = clamp(ey, 70 + INSET.t, H - 26 - INSET.b);
     ctx.globalAlpha = 0.6 + 0.4*Math.sin(w.life * 30); ctx.fillStyle = "#ff4d4d"; ctx.beginPath(); ctx.arc(cx, cy, 16, 0, 7); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.font = "400 20px 'Lilita One', Impact, sans-serif"; ctx.textAlign = "center"; ctx.fillText("!", cx, cy + 7); ctx.globalAlpha = 1; }
   ctx.textAlign = "center";
@@ -504,6 +522,7 @@ $("brag").addEventListener("click", async () => {
   try{ await navigator.clipboard.writeText(text); toast("Copied. Send it to your group chat."); }catch(e){ toast(text); }
 });
 let tt = 0;
+function rankPop(t, sub){ const el = $("rankPop"); el.textContent = t; const sm = document.createElement("small"); sm.textContent = sub; el.appendChild(sm); el.classList.add("on"); clearTimeout(rpT); rpT = setTimeout(() => el.classList.remove("on"), 1600); }
 function toast(m){ const el = $("toast"); el.textContent = m; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 3000); }
 
 // ---------- leaderboard (via the game API) ----------
