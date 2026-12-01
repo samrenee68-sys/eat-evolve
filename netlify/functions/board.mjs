@@ -6,7 +6,7 @@ export default async (req) => {
   try {
     const res = await fs(":runQuery", {
       method: "POST",
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "scores" }], orderBy: [{ field: { fieldPath: "best" }, direction: "DESCENDING" }], limit: 50 } })
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "scores" }], orderBy: [{ field: { fieldPath: "best" }, direction: "DESCENDING" }], limit: 100 } })
     });
     if (!res.ok) return json(req, 502, { error: "board unavailable" });
     const rows = (await res.json()).filter(x => x.document).map(x => {
