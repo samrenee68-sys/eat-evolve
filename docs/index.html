@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Eat & Evolve</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
   --line:light-dark(#d6e0cf,#273d29);--muted:light-dark(#5b6b55,#a2b59d);--amber:#ffb23f;--red:#e5484d;--green:#6fd64b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;position:fixed;inset:0}
 .wrap{margin:0;padding:0}
 .wrap>header{display:none}
@@ -24,7 +24,7 @@ header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;f
 h1,h2{font-family:"Lilita One",Impact,sans-serif;font-weight:400;margin:0}
 h1{font-size:clamp(32px,8vw,46px);line-height:1.05;color:#3d8b2f}
 header p{margin:0;color:var(--muted);font-size:14px}
-.game{position:fixed;inset:0;overflow:hidden;background:#3f7a35;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.game{position:fixed;inset:0;overflow:hidden;background:#3f7a35;touch-action:none;user-select:none;-webkit-user-select:none}
 .game canvas{touch-action:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hud{position:absolute;top:8px;left:8px;right:8px;pointer-events:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
@@ -158,6 +158,16 @@ html.inapp .inapp-tip{display:block}
 <script>
 {
 const $ = id => document.getElementById(id);
+// No zooming: in-app browsers (Reddit, Instagram) ignore some of the CSS, so block double-tap and pinch here too.
+(() => {
+  const typing = t => t && t.closest && t.closest("input,textarea,select");
+  let lastTap = 0;
+  document.addEventListener("touchend", e => { const now = Date.now(); if(now - lastTap < 350 && !typing(e.target)) e.preventDefault(); lastTap = now; }, {passive: false});
+  document.addEventListener("touchmove", e => { if(e.touches.length > 1) e.preventDefault(); }, {passive: false});
+  ["gesturestart", "gesturechange", "dblclick"].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), {passive: false}));
+  const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]');
+  if(vv && meta) vv.addEventListener("resize", () => { if(vv.scale > 1.01){ const c = meta.content; meta.content = c + ",minimum-scale=1"; setTimeout(() => meta.content = c, 60); window.scrollTo(0, 0); } });
+})();
 try{ const q = new URLSearchParams(location.search); if(q.get("from") === "reddit" || /Reddit|FBAN|FBAV|Instagram|Twitter|Snapchat|TikTok|musical_ly/i.test(navigator.userAgent) || /reddit\.com/i.test(document.referrer)) document.documentElement.classList.add("inapp"); }catch(e){}
 const INSET = document.documentElement.classList.contains("inapp") ? {t: 118, b: 132} : {t: 0, b: 0};
 const SHARE_URL = location.href.startsWith("http") ? location.href.split("#")[0] : "";
